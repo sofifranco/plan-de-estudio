@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Ciencias de Datos (UBA)</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      background-color: #0b1c26; /* Azul oscuro */
+      color: #e0f2f1; /* Verde claro para contraste */
+    }
+
+    header {
+      text-align: center;
+      padding: 1em;
+      background: #004d40; /* Verde azulado */
+      color: #e0f2f1;
+      font-size: 1.5em;
+    }
+
+    main {
+      display: flex;
+      justify-content: space-around;
+      padding: 1em;
+      gap: 1em;
+      flex-wrap: wrap;
+    }
+
+    .year {
+      flex: 1;
+      min-width: 200px;
+      background: #102a3a; /* Azul más claro */
+      padding: 1em;
+      border-radius: 12px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+    }
+
+    .year h2 {
+      text-align: center;
+      color: #80cbc4; /* Verde azulado claro */
+    }
+
+    .course {
+      background: #1c3b4a;
+      margin: 0.5em 0;
+      padding: 0.7em;
+      border-radius: 8px;
+      cursor: pointer;
+      position: relative;
+      transition: all 0.3s ease;
+      opacity: 0.8;
+    }
+
+    .course.available {
+      opacity: 1;
+    }
+
+    .course.completed {
+      text-decoration: line-through;
+      opacity: 0.4;
+      background: #004d40;
+    }
+
+    .tooltip {
+      display: none;
+      position: absolute;
+      left: 105%;
+      top: 50%;
+      transform: translateY(-50%);
+      background: #004d40;
+      color: #e0f2f1;
+      padding: 0.4em;
+      border-radius: 6px;
+      font-size: 0.8em;
+      white-space: nowrap;
+    }
+
+    .course.locked:hover .tooltip {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <header>Ciencias de Datos (UBA)</header>
+  <main id="curriculum"></main>
+
+  <script>
+    const STORAGE_KEY = 'ciencias-datos-uba';
+    let completed = new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'));
+
+    const years = [
+      { name: 'CBC (1° AÑO)', courses: [
+        {name: 'IPC'},
+        {name: 'ICSE'},
+        {name: 'Análisis Matematico'},
+        {name: 'Álgebra'},
+        {name: 'Química'},
+        {name: 'Pensamiento Computacional'}
+      ]},
+      { name: '2° AÑO', courses: [
+        {name: 'Álgebra I', req: ['CBC']},
+        {name: 'Análisis I', req: ['CBC']},
+        {name: 'Algoritmos y Estructuras de Datos I', req: ['CBC']},
+        {name: 'Algoritmos y Estructuras de Datos II', req: ['Algoritmos y Estructuras de Datos I']}
+      ]},
+      { name: '3° AÑO', courses: [
+        {name: 'Electiva de Naturales', req: ['CBC']},
+        {name: 'Laboratorio de Datos', req: ['Algoritmos y Estructuras de Datos I']},
+        {name: 'Análisis II', req: ['Análisis I']},
+        {name: 'Álgebra Lineal Computacional', req: ['Álgebra I','Algoritmos y Estructuras de Datos II']},
+        {name: 'Análisis Avanzado', req: ['Álgebra I','Análisis II']}
+      ]},
+      { name: '4° AÑO', courses: [
+        {name: 'Algoritmos y Estructuras de Datos III', req: ['Algoritmos y Estructuras de Datos II']},
+        {name: 'Probabilidad', req: ['Análisis Avanzado']},
+        {name: 'Introducción al Modelado Continuo', req: ['Álgebra Lineal Computacional','Análisis Avanzado']},
+        {name: 'Introducción a la Investigación Operativa y Optimización', req: ['Álgebra Lineal Computacional','Análisis Avanzado','Algoritmos y Estructuras de Datos III']},
+        {name: 'Introducción a la Estadística y Ciencia de Datos', req: ['Álgebra Lineal Computacional','Laboratorio de Datos','Probabilidad']}
+      ]}
+    ];
+
+    function checkReqs(reqs){
+      if(!reqs) return true;
+      if(reqs.includes('CBC')){
+        return years[0].courses.every(c => completed.has(c.name));
+      }
+      return reqs.every(r => completed.has(r));
+    }
+
+    function render(){
+      const container = document.getElementById('curriculum');
+      container.innerHTML = '';
+      years.forEach(year => {
+        const col = document.createElement('div');
+        col.className = 'year';
+        const h2 = document.createElement('h2');
+        h2.textContent = year.name;
+        col.appendChild(h2);
+
+        year.courses.forEach(c => {
+          const el = document.createElement('div');
+          el.className = 'course';
+          el.textContent = c.name;
+
+          const done = completed.has(c.name);
+          const available = checkReqs(c.req);
+
+          if(done){
+            el.classList.add('completed');
+          } else if(available){
+            el.classList.add('available');
+            el.addEventListener('click', ()=>{
+              completed.add(c.name);
+              persist();
+              render();
+            });
+          } else {
+            el.classList.add('locked');
+            const tip = document.createElement('div');
+            tip.className = 'tooltip';
+            const missing = (c.req||[]).filter(r=>!completed.has(r) && r!=='CBC');
+            if(c.req && c.req.includes('CBC') && !years[0].courses.every(cc=>completed.has(cc.name))){
+              tip.textContent = 'Falta aprobar CBC';
+            } else if(missing.length){
+              tip.textContent = 'Falta: '+missing.join(', ');
+            }
+            el.appendChild(tip);
+          }
+
+          col.appendChild(el);
+        });
+
+        container.appendChild(col);
+      });
+    }
+
+    function persist(){
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([...completed]));
+    }
+
+    render();
+  </script>
+</body>
+</html>
